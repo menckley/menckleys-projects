@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 
-from pricing import binomial_tree_crr, black_scholes
+from pricing import binomial_tree_crr, black_scholes, monte_carlo, monte_carlo_with_error
 
 S0, K, T, R, SIGMA, Q = 100.0, 100.0, 1.0, 0.05, 0.2, 0.03
 
@@ -37,8 +37,6 @@ def test_binomial_matches_bsm_with_dividend(pricers, option_type):
 @pytest.mark.parametrize("option_type", ["call", "put"])
 def test_monte_carlo_drift_matches_bsm_with_dividend(pricers, option_type):
     bs, _ = pricers
-    z = np.random.default_rng(0).standard_normal(400_000)
-    s_t = S0 * np.exp((R - Q - 0.5 * SIGMA**2) * T + SIGMA * np.sqrt(T) * z)
-    payoff = np.maximum(s_t - K, 0) if option_type == "call" else np.maximum(K - s_t, 0)
-    mc = np.exp(-R * T) * payoff.mean()
-    assert mc == pytest.approx(bs(S0, K, T, R, SIGMA, option_type, Q), abs=0.1)
+    price, err = monte_carlo_with_error(S0, K, T, R, SIGMA, 400_000, option_type, Q, seed=0)
+    assert abs(price - bs(S0, K, T, R, SIGMA, option_type, Q)) < 4 * err
+    assert monte_carlo(S0, K, T, R, SIGMA, 400_000, option_type, Q, seed=0) == price
